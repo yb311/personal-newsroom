@@ -128,9 +128,17 @@ export async function recallForWatch(
   }
 
   const all = [...found.values()];
-  const out = rankAndCap(all, opts.maxJudged ?? 60);
+  // The cap limits what is PAID for, so it only applies to items not judged yet.
+  // Capping everything first let yesterday's strong, already-judged articles
+  // (still inside the 72-hour window) take the slots, and new articles ranked
+  // below them were silently never judged. Judged ones pass through for free.
+  const judged = new Set((db.prepare(
+    'SELECT item_id AS id FROM matches WHERE watch_id = ? AND judged_at IS NOT NULL'
+  ).all(watch.id) as { id: string }[]).map((r) => r.id));
+  const fresh = rankAndCap(all.filter((c) => !judged.has(c.itemId)), opts.maxJudged ?? 60);
+  const out = [...all.filter((c) => judged.has(c.itemId)), ...fresh];
   log({ event: 'recall.completed', entityId: watch.id, attrs: {
-    recalled: all.length, judging: out.length,
+    recalled: all.length, judging: fresh.length,
     r1: all.filter((c) => c.arms.has('r1_vector')).length,
     r1Ai: all.filter((c) => c.arms.has('r1_ai')).length,
     r2: all.filter((c) => c.arms.has('r2_alias')).length,

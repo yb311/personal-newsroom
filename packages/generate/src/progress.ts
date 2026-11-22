@@ -172,6 +172,9 @@ export async function generateProgress(
   const validQuestions = new Map(questions.map((q) => [`Q${q.id}`, q.id]));
   const out: Milestone[] = [];
   const answered: { questionId: number; milestoneId: string }[] = [];
+  // New reports on a development already on the timeline: no new node, but the
+  // node lists them among its sources, so later and fuller coverage is not lost.
+  const moreSources: { milestoneId: string; itemIds: string[] }[] = [];
 
   for (const m of res.data.milestones ?? []) {
     const itemIds = (m.itemIds ?? []).map(String).filter((x: string) => validIds.has(x));
@@ -186,7 +189,8 @@ export async function generateProgress(
     const existingId = String(m.existingMilestoneId ?? '');
     const duplicate = existingIds.has(existingId);
     const id = duplicate ? existingId : `ms-${watch.id}-${occurredOn}-${now}-${randomUUID()}`;
-    if (!duplicate) out.push({ id, watchId: watch.id, occurredOn, summary, itemIds,
+    if (duplicate) moreSources.push({ milestoneId: id, itemIds });
+    else out.push({ id, watchId: watch.id, occurredOn, summary, itemIds,
                firstSeenAt: now, isNew: isBaseline ? false : Boolean(m.isNew) });
     for (const q of m.answersQuestionIds ?? []) {
       const qid = validQuestions.get(String(q).trim());
@@ -194,7 +198,7 @@ export async function generateProgress(
     }
   }
 
-  const kept = persist(db, watch.id, out, answered);
+  const kept = persist(db, watch.id, out, answered, moreSources);
   saveQuestions(db, watch.id, answered, (res.data.openQuestions ?? []).map((q) => String(q).trim()).filter(Boolean), now);
   log({ event: 'progress.generated', entityId: watch.id, elapsedMs: Date.now() - t0,
         attrs: { produced: out.length, kept: kept.length, isNew: kept.filter((m) => m.isNew).length,
@@ -235,7 +239,8 @@ export function openQuestions(db: Db, watchId: string): { id: number; question: 
  * yesterday" panel shows milestones first seen today, the watch page shows the
  * whole timeline with those highlighted. One judgement, two renderings.
  */
-function persist(db: Db, watchId: string, milestones: Milestone[], answered: { questionId: number; milestoneId: string }[]): Milestone[] {
+function persist(db: Db, watchId: string, milestones: Milestone[], answered: { questionId: number; milestoneId: string }[],
+                 moreSources: { milestoneId: string; itemIds: string[] }[] = []): Milestone[] {
   // Semantic repeats are bound to existing IDs above. Exact repeats are a
   // deterministic fallback, including repeats within one model response.
   const priorRows = db.prepare(
@@ -261,6 +266,7 @@ function persist(db: Db, watchId: string, milestones: Milestone[], answered: { q
       const duplicate = prior.get(identity(m));
       if (duplicate) {
         for (const a of answered) if (a.milestoneId === m.id) a.milestoneId = duplicate;
+        for (const id of m.itemIds) insSrc.run(duplicate, id);
         continue;
       }
       kept.push(m);
@@ -272,6 +278,7 @@ function persist(db: Db, watchId: string, milestones: Milestone[], answered: { q
       insTold.run(watchId, m.summary, 'progress', m.id, now);
       prior.set(identity(m), m.id);
     }
+    for (const x of moreSources) for (const id of x.itemIds) insSrc.run(x.milestoneId, id);
   })();
   return kept;
 }

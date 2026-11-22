@@ -282,11 +282,16 @@ console.log('\n=== 审阅回归：纠偏、进展去重与已展示记录 ===');
     const first = await generateProgress(reviewDb, eventProvider, events, 'en');
     check(first.length === 2 && first.every((m) => !m.isNew), '同日同一报道的两个不同事件都保留，首次建仓仍不标新');
     const q = reviewDb.prepare("INSERT INTO open_questions (watch_id,question,asked_at) VALUES (?,'Resolved?',?)").run(events.id, now);
-    script = [{ occurredOn: eventDay, summary: 'Decision A rephrased', itemIds: ['allowed'], isNew: false,
+    // A later report on Decision A: no new node, but it joins the node's sources.
+    reviewDb.prepare(`INSERT INTO matches (watch_id,item_id,recalled_by,intent_score,passed_gate,judged_at,created_at)
+      VALUES (?,'keyword','test',8,1,?,?)`).run(events.id, now, now);
+    script = [{ occurredOn: eventDay, summary: 'Decision A rephrased', itemIds: ['keyword'], isNew: false,
       existingMilestoneId: first[0]!.id, answersQuestionIds: [`Q${q.lastInsertRowid}`] }];
     const repeated = await generateProgress(reviewDb, eventProvider, events, 'en');
     check(eventPrompt.includes(first[0]!.id) && eventPrompt.includes('Decision A') && repeated.length === 0,
       '换说法的同一事件通过已有节点 id 去重，提示词提供完整叙述');
+    const sourcesA = (reviewDb.prepare('SELECT item_id AS id FROM milestone_sources WHERE milestone_id=? ORDER BY item_id').all(first[0]!.id) as { id: string }[]).map((r) => r.id);
+    check(sourcesA.join() === 'allowed,keyword', '同一事件的后续报道挂到已有节点的来源上');
     const resolved = reviewDb.prepare('SELECT resolved_by AS id FROM open_questions WHERE id=?').get(q.lastInsertRowid) as { id: string };
     check(resolved.id === first[0]!.id, '重复事件回答悬念时指向真实存在的节点');
     script = [
