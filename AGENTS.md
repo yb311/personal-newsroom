@@ -211,7 +211,7 @@ M-1 技术验证到 M6 全部完成（验证结论并进了 `docs/ARCHITECTURE.z
 ### 剩余工作
 
 - **发布第一个签名公证版本**：流程已接好（`docs/RELEASING.zh-CN.md`，打 `vX.Y.Z` 标签触发），还没正式发过
-- 一键卸载、贡献指南
+- 一键卸载（菜单「所闻 → 卸载所闻…」，`apps/desktop/src/uninstall.ts`，全部移到废纸篓、数据默认保留，`test:uninstall`）和贡献指南（`CONTRIBUTING.md`）已完成（2026-11-22）
 
 ### 打包时的图标接线（别漏了其中一半）
 

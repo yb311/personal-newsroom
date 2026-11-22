@@ -402,6 +402,11 @@ App 启动 15 秒后查一次、之后每 6 小时一次（设置 → 通用 →
 0.1.0 没有更新程序，装 0.1.0 的人要手动装一次下一个版本。同一仓库的 RSSHub 资源包 Release 必须 `--latest=false`，
 不能抢走「Latest」标记。
 
+### 卸载（`apps/desktop/src/uninstall.ts`、`uninstall-logic.ts`）
+
+菜单「所闻 → 卸载所闻…」：后台 worker 持有锁时先劝等它跑完；确认后先停用两个登录项、把 `wake.conf` 写成「不唤醒」，再把 App、缓存、日志、窗口状态、Electron 的 userData **移到废纸篓**（不直接删，可「放回原处」）。
+数据文件夹（订阅、关注、AI 设置与 key、数据库）**默认保留**，勾选才一起移走；自定义的 `PNR_DATA_DIR` 若是家目录或更上层，永远不移。开发版不移 App 本身。要移的清单是纯函数，`npm run test:uninstall` 离线检查。
+
 ## 12. 实测记录
 
 开工前（M-1，2026-09-20，macOS 15.7 arm64、Node 24.16、Electron 44.4）和开发中实测得到的结论。

@@ -86,7 +86,7 @@ We'd rather you know before you install.
 | **M4** | ✅ Brief, flashes, **progress** |
 | **M5** | ✅ News assistant: online search, follow-ups, saved source snapshots |
 | **M6** | ✅ Background worker; Gemini, OpenAI, Claude, compatible APIs and Ollama |
-| **M7** | ⏳ Signed release, auto-update, one-click uninstall, contributing guide |
+| **M7** | ⏳ Signed, notarised release (auto-update ✅, one-click uninstall ✅, contributing guide ✅) |
 
 M1 is deliberately shippable on its own: install it, pick from a catalogue of
 ~550 curated feeds, read. The AI features layer on top when you add a key.
@@ -109,6 +109,21 @@ macOS won't register its background items, so background updates are off;
 everything else is the same, and `npm run worker` runs an update by hand. For development: `npm run reader:build`
 compiles the reading core, `npm run build --workspace=@pnr/desktop` builds the
 interface, and `npm run start --workspace=@pnr/desktop` launches it.
+
+## Uninstalling
+
+Choose **所闻 → Uninstall 所闻…**. It turns off background updates and waking,
+and moves the app, its caches and window state to the Trash. Your data
+(subscriptions, watches, AI settings and keys) is kept unless you tick the
+box; **Back Up First…** saves a copy. Everything goes to the Trash, so “Put
+Back” undoes it.
+
+If you already dragged the app to the Trash, its background items went with
+it; the data is still in `~/Library/Application Support/personal-newsroom`.
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Documentation
 

@@ -76,7 +76,7 @@ personal-newsroom 把你会说出口的那句话，变成个性化的基本单�
 | **M4** | ✅ 摘要、快讯、**进展** |
 | **M5** | ✅ 新闻助手：可联网、可追问、保存材料快照的问答会话 |
 | **M6** | ✅ 后台 worker；Gemini、OpenAI、Claude、兼容接口和 Ollama |
-| **M7** | ⏳ 发布签名公证版、自动更新、一键卸载、贡献指南 |
+| **M7** | ⏳ 发布签名公证版（自动更新 ✅、一键卸载 ✅、贡献指南 ✅） |
 
 M1 刻意设计成能独立发布：装上、从约 550 个精选源的目录里挑、开始读。
 AI 功能等你填了 key 再叠上来。
@@ -96,6 +96,18 @@ npm run package:dir
 完成后应用在 `release/mac-arm64/所闻.app`。它没有开发者签名，macOS 不会登记它的后台项目，所以没有后台更新，其他功能一样；可用 `npm run worker` 手动更新。
 开发时用 `npm run reader:build` 编译阅读核心，`npm run build --workspace=@pnr/desktop` 构建界面，
 `npm run start --workspace=@pnr/desktop` 启动。
+
+## 卸载
+
+选菜单 **所闻 → 卸载所闻…**：停用后台更新和唤醒，把 App、缓存和窗口状态移到废纸篓。
+你的数据（订阅、关注、AI 设置与 key）默认保留，勾选后才一起移走；「先备份…」可以先存一份。
+所有东西都进废纸篓，「放回原处」就能恢复。
+
+如果已经直接把 App 拖进废纸篓，后台项目会跟着消失；数据仍在 `~/Library/Application Support/personal-newsroom`。
+
+## 参与开发
+
+见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ## 文档
 

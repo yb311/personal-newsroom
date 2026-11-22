@@ -960,6 +960,7 @@
     "hide": "Hide 所闻",
     "hideOthers": "Hide Others",
     "unhide": "Show All",
+    "uninstall": "Uninstall 所闻…",
     "quit": "Quit 所闻",
     "file": "File",
     "subscribe": "Add Subscription…",
@@ -1156,5 +1157,19 @@
       "noBody": "The full text could not be retrieved; a summary is shown instead.",
       "exported": "Exported from 所闻 on {{date}}"
     }
+  },
+  "uninstall": {
+    "title": "Uninstall 所闻?",
+    "detail": "Background updates and waking are turned off, and the 所闻 app, its caches and window state are moved to the Trash, where “Put Back” restores them.\n\nYour subscriptions, watches, AI settings and keys are kept unless you tick the option below. To keep a copy, choose Back Up First. If a wake is already booked, your Mac may wake one last time.",
+    "devNote": "This is a development build: the app itself is not moved.",
+    "removeData": "Also remove my data (subscriptions, watches, AI settings and keys)",
+    "confirm": "Uninstall",
+    "backupFirst": "Back Up First…",
+    "cancel": "Cancel",
+    "ok": "OK",
+    "busyTitle": "A background update is running",
+    "busyDetail": "Wait for it to finish (usually a minute or two), then uninstall.",
+    "partialTitle": "Some items could not be moved to the Trash",
+    "partialDetail": "You can delete them in Finder:"
   }
 }

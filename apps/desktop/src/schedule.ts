@@ -85,6 +85,14 @@ export async function disableSchedule(db: Db, dataDir: string): Promise<Schedule
   return scheduleState(db);
 }
 
+/** Before uninstalling: both items off and wake.conf says "don't", whatever the settings say. */
+export function unregisterBackground(dataDir: string): void {
+  writeWakeConfig(dataDir, false, 7);
+  if (!app.isPackaged) return;
+  setLogin('agentService', AGENT, false);
+  setLogin('daemonService', WAKE_SERVICE, false);
+}
+
 /** Switches waking for the day's run on or off. */
 export async function setWake(db: Db, dataDir: string, on: boolean): Promise<ScheduleState> {
   setSetting(db, 'schedule.wake', on ? 'on' : 'off');

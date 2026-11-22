@@ -16,6 +16,7 @@ import { buildToolbox } from './agent-tools.ts';
 import { enableSchedule, disableSchedule, scheduleState, recentRuns, refreshSchedule, setWake } from './schedule.ts';
 import { createUpdater } from './updater.ts';
 import { registerExport } from './export.ts';
+import { uninstall } from './uninstall.ts';
 import zhCN from '../../renderer/src/locales/zh-CN.json';
 import en from '../../renderer/src/locales/en.json';
 
@@ -232,6 +233,11 @@ function installApplicationMenu(): void {
         { role: 'hideOthers', label: m.hideOthers },
         { role: 'unhide', label: m.unhide },
         { type: 'separator' },
+        { label: m.uninstall, click: () => void uninstall({
+          db, dataDir: DATA_DIR, window: () => win,
+          texts: () => (uiLanguage().resolved === 'en' ? en : zhCN).uninstall,
+          backup: send('backup')
+        }) },
         { role: 'quit', label: m.quit }
       ]
     },
