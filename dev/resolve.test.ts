@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { resolveSourceInput } from '../packages/feed/src/index.ts';
+import { userAgentFor } from '../packages/core/src/index.ts';
 import { splitPublisher } from '../packages/feed/src/adapters/search.ts';
 const cases: [string, string, string][] = [
   ['https://www.theverge.com/rss/index.xml', 'rss', 'theverge.com'],
@@ -35,6 +36,10 @@ const story = { url: 'https://news.google.com/x', publishedAt: '2026-12-16T00:00
 const repeated = splitPublisher({ ...story, title: 'Oil prices rise - Reuters', snippet: 'Oil prices rise  Reuters' });
 assert.deepEqual([repeated.title, repeated.sourceName, repeated.snippet, repeated.author], ['Oil prices rise', 'Reuters', undefined, undefined]);
 assert.equal(splitPublisher({ ...story, title: 'Oil prices rise - Reuters', snippet: 'Brent gained 2%.' }).snippet, 'Brent gained 2%.');
+
+// The Guardian refuses a program posing as a browser; it gets our own name. A lookalike host does not.
+assert.match(userAgentFor('https://www.theguardian.com/world/rss'), /^personal-newsroom\//);
+assert.match(userAgentFor('https://nottheguardian.com/'), /^Mozilla/);
 
 process.exitCode = bad ? 1 : 0;
 console.log(bad ? `\n${bad} 个不符预期` : '\n自动识别全部正确');

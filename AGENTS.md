@@ -265,6 +265,7 @@ macOS 26 换了图标体系：系统自己画形状、阴影和高光，App 只�
   本地累加后 `reduce`。新增并发代码时注意同类写法
 - **验证 feed 是否存活时，RDF（RSS 1.0，`<rdf:RDF>`）和 sitemapindex（条目是
   `<sitemap>` 不是 `<url>`）容易被误判成死链**。DW 和路透就是这么被误杀的
+- **卫报相反：假装 Safari 会 403，如实报 `personal-newsroom` 就放行**（2026-12-16）。这类网站加进 `packages/core/src/http.ts` 的 `OPEN_IDENTITY`
 - **默认 Node UA 会被不少媒体 403**，`catalogs/verify.ts` 用的是 Safari UA
 - **并发太高会自伤 429**（同域名多个 feed 同时打）。verify 并发降到 12，
   另有 `retry.ts` 单线程 + 每域名 2.5 秒间隔做第二轮捞回

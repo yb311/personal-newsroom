@@ -9,6 +9,16 @@
  */
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
+/** Says plainly what this is, with a page that explains it. */
+const OWN_UA = 'personal-newsroom/0.2 (+https://github.com/yb311/personal-newsroom)';
+/** Sites that refuse a program posing as a browser but serve one that says what it is
+ *  (The Guardian: 403 as Safari, 200 as itself, feeds and articles alike; 2026-12-16). */
+const OPEN_IDENTITY = ['theguardian.com'];
+export const userAgentFor = (url: string | URL): string => {
+  const host = new URL(url).hostname.toLowerCase();
+  return OPEN_IDENTITY.some((site) => host === site || host.endsWith(`.${site}`)) ? OWN_UA : UA;
+};
+
 export const ACCEPT_FEED = 'application/rss+xml, application/atom+xml, application/rdf+xml, application/feed+json, application/xml, text/xml, */*;q=0.8';
 export const ACCEPT_PAGE = 'text/html, application/xhtml+xml, */*;q=0.8';
 
@@ -57,7 +67,7 @@ export async function download(url: string, opts: {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 20_000);
   const headers: Record<string, string> = {
-    'user-agent': UA,
+    'user-agent': userAgentFor(url),
     accept: opts.accept ?? ACCEPT_PAGE,
     'accept-language': 'en-US,en;q=0.9,zh-CN;q=0.8,zh;q=0.7',
     ...(opts.etag ? { 'if-none-match': opts.etag } : {}),
@@ -113,7 +123,7 @@ export async function downloadPublic(input: string, opts: {
     let url = new URL(input);
     for (let redirects = 0; ; redirects++) {
       await assertPublic(url);
-      const response = await fetch(url, { signal, redirect: 'manual', headers: { 'user-agent': UA, accept: ACCEPT_PAGE } });
+      const response = await fetch(url, { signal, redirect: 'manual', headers: { 'user-agent': userAgentFor(url), accept: ACCEPT_PAGE } });
       if (response.status >= 300 && response.status < 400) {
         if (redirects >= (opts.maxRedirects ?? 5)) throw new DownloadError('too_many_redirects');
         const location = response.headers.get('location'); if (!location) throw new DownloadError('bad_redirect');
