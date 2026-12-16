@@ -92,7 +92,9 @@ app.whenReady().then(async () => {
   wc.on('render-process-gone', (_e, d) => report(`crash: the page died (${d.reason})`));
 
   const js = (code) => Promise.race([
-    wc.executeJavaScript(code),
+    // Electron only says "Script failed to execute"; say where and what instead.
+    wc.executeJavaScript(`(async () => { try { return { ok: await (0, eval)(${JSON.stringify(code)}) }; } catch (e) { return { failed: String(e) }; } })()`)
+      .then((r) => { if (r && 'failed' in r) throw new Error(`“${where}”: ${r.failed} while running: ${String(code).slice(0, 120)}`); return r?.ok; }),
     sleep(15000).then(() => { throw new Error(`the page stopped answering at “${where}” while running: ${String(code).slice(0, 90)}`); })
   ]);
   const load = async (params, hash = '') => {
@@ -111,6 +113,12 @@ app.whenReady().then(async () => {
   };
   /** Polls until `test` (page code) is true. */
   const until = async (test, ms = 3000) => { for (let t = 0; t < ms; t += 40) { if (await js(test)) return true; await sleep(40); } return false; };
+  /** Clicks the nth match once it is there. A fixed pause is not enough on a busy CI machine. */
+  const click = async (selector, n = 0) => {
+    const found = `document.querySelectorAll(${JSON.stringify(selector)})[${n}]`;
+    if (!await until(`Boolean(${found})`)) throw new Error(`“${where}”: nothing to click at ${selector} [${n}]`);
+    await js(`${found}.click(); true`);
+  };
 
   const WIDTHS = QUICK ? [760, 1100] : [760, 900, 1100, 1440];
   const SIDEBARS = QUICK ? [190, 360] : [190, 220, 360];
@@ -154,10 +162,11 @@ app.whenReady().then(async () => {
               }
               // A toolbar short of room folds its search field into a button; opened, the field takes the article buttons' place.
               if (await js("Boolean(document.querySelector('.search-toggle')?.offsetParent)")) {
-                await js("document.querySelector('.search-toggle').click()"); await sleep(80);
+                await click('.search-toggle');
+                const focused = await until("Boolean(document.activeElement) && document.activeElement === document.querySelector('.toolbar .search-field input')");
                 await audit(`${label} search opened`);
-                if (!await js("document.activeElement === document.querySelector('.toolbar .search-field input')")) { where = label; report('search: opening the folded search field does not put the cursor in it'); }
-                await js("document.querySelector('.toolbar .search-field input').blur()"); await sleep(40);
+                if (!focused) { where = label; report('search: opening the folded search field does not put the cursor in it'); }
+                await js("document.querySelector('.toolbar .search-field input')?.blur()"); await sleep(40);
               }
               // Holding ⌥ changes 全部更新 into a longer label (it lives in the sidebar).
               if (await js("Boolean(document.querySelector('.sidebar'))")) {
@@ -194,11 +203,14 @@ app.whenReady().then(async () => {
       // selecting, or on a slow machine it arrives after the selection and closes the bar under test.
       await size(w, HEIGHT); await sleep(300);
       for (const [area, selector] of [['article', '.prose p'], ['assistant', '.assistant .answer p']]) {
-        const selected = await js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false;
+        const select = () => js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false;
           const range = document.createRange(); range.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
           document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); return true; })()`);
+        const selected = await until(`Boolean(document.querySelector(${JSON.stringify(selector)}))`) && await select();
         if (!selected) { where = `${lang} selection ${area}`; report(`selection: nothing to select in ${area}`); continue; }
-        if (!await until("Boolean(document.querySelector('.selection-popover .selection-actions'))")) { where = `${lang} selection ${area}`; report('selection: selecting text shows no translate bar'); continue; }
+        // A slow machine can still deliver the window's resize after the selection, which rightly closes the bar: select again.
+        const bar = "Boolean(document.querySelector('.selection-popover .selection-actions'))";
+        if (!await until(bar, 1500) && !(await select() && await until(bar))) { where = `${lang} selection ${area}`; report('selection: selecting text shows no translate bar'); continue; }
         await audit(`${lang} ${w}px selection bar in ${area}`);
         // Happened: the assistant scrolling to its newest message (as it does while an answer
         // streams in) closed the bar over an article selection. Only scrolling the selection may.
@@ -206,7 +218,7 @@ app.whenReady().then(async () => {
           await js("(() => { const p = document.querySelector('.assistant-scroll'); if (p) { p.scrollTop = 0; p.scrollTop = p.scrollHeight; } })()"); await sleep(120);
           if (!await js("Boolean(document.querySelector('.selection-popover .selection-actions'))")) { where = `${lang} selection ${area}`; report('selection: the assistant scrolling closes the bar'); continue; }
         }
-        await js("document.querySelector('.selection-popover .selection-actions button').click()");
+        await click('.selection-popover .selection-actions button');
         if (!await until("Boolean(document.querySelector('.selection-popover .selection-result'))")) { report('selection: 翻译 shows no translation'); continue; }
         await audit(`${lang} ${w}px selection translated in ${area}`);
         await js("document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))"); await sleep(60);
@@ -286,7 +298,7 @@ app.whenReady().then(async () => {
         await size(w, h);
         await command('subscribe');
         for (const tabIndex of [0, 1, 2]) {
-          await js(`document.querySelectorAll('.modal > header .segmented button')[${tabIndex}].click()`); await sleep(250);
+          await click('.modal > header .segmented button', tabIndex); await sleep(250);
           const label = `${lang} sheet tab ${tabIndex} pack=${pack} ${w}x${h}`;
           await audit(label);
           if (tabIndex === 1) {
@@ -298,7 +310,7 @@ app.whenReady().then(async () => {
             for (const message of await js('__auditPicker()')) report(message);
           }
         }
-        await js("document.querySelector('.modal > header .push').click()"); await sleep(200);
+        await click('.modal > header .push'); await sleep(200);
       }
     }
   }
@@ -312,11 +324,11 @@ app.whenReady().then(async () => {
   where = 'slow refresh';
   await js('window.__release = __fx.block("refresh"); true');
   await command('subscribe'); await sleep(200);
-  await js("document.querySelector('.catalogue input[type=checkbox]').click()"); await sleep(150);
-  await js("document.querySelector('.modal > header .push').click()");        // 完成 → the app refreshes, and waits
+  await click('.catalogue input[type=checkbox]'); await sleep(150);
+  await click('.modal > header .push');        // 完成 → the app refreshes, and waits
   await sleep(300);
   const rows = await js("[...document.querySelectorAll('.side-row.source')].map((b) => b.textContent)");
-  const pick = async (i) => { await js(`document.querySelectorAll('.side-row.source')[${i}].click()`); await sleep(250); };
+  const pick = async (i) => { await click('.side-row.source', i); await sleep(250); };
   await pick(0);                                                              // look at one source
   await pick(3);                                                              // then at another
   const wanted = await js("document.querySelector('.toolbar-title h1').textContent");
@@ -333,7 +345,7 @@ app.whenReady().then(async () => {
       await size(w, h);
       const count = await js("document.querySelectorAll('.settings-sidebar button').length");
       for (let i = 0; i < count; i++) {
-        await js(`document.querySelectorAll('.settings-sidebar button')[${i}].click()`); await sleep(250);
+        await click('.settings-sidebar button', i); await sleep(250);
         await audit(`${lang} settings ${w}x${h} section ${i}`);
       }
     }
