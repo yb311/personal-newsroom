@@ -108,7 +108,7 @@ runDaily
 | `rss` | RSS / Atom / RDF，走阅读核心解析；带 ETag / Last-Modified 条件请求 |
 | `news_sitemap` / `news_sitemap_index` | Google News sitemap，路透这类没有公开 RSS 的媒体 |
 | `telegram` | `t.me/s/<频道>` 网页预览，自己实现，不依赖 RSSHub |
-| `hackernews` / `reddit` / `github` | 公开 JSON 接口；Reddit 用 `.rss`（`.json` 对未认证客户端已 403）；GitHub 的 `trending` 用搜索接口 |
+| `hackernews` / `reddit` / `github` | 公开 JSON 接口；**Reddit 2026-11 官方关停了 RSS、没有替代**，适配器直接报 `reddit_closed`；GitHub 的 `trending` 用搜索接口 |
 | `googlenews` / `bingnews` | 搜索 RSS，R3 召回和深度报道的发现来源 |
 | `gdelt` | 可选，默认关闭；熔断而不是退避（见 §11） |
 | `rsshub` | 社交平台，三种模式见下 |
@@ -144,6 +144,8 @@ runDaily
 精选路由清单（`catalogs/data/rsshub-routes.json`）由 `npm run catalog:rsshub -- <资源包目录>`
 实测生成，随对方风控变化，要隔段时间重跑。资源包剔掉了 `@sentry`（纯遥测）；
 `@opentelemetry`、`youtubei.js`、`patchright` 必须保留，剔了会在调用时才以「模块找不到」失败。
+**升级资源包前先看 `npm view rsshub engines`**：2026-12 的最新版要求 Node 26，而 Electron 45 内置 Node 24，换上去跑不起来，
+所以仍用 `1.0.0-master.f99e982`，等 Electron 换到 Node 26 再升。
 
 ## 5. 阅读核心（`native/reader`）
 
@@ -304,20 +306,21 @@ App 自己写的摘要、时间线、快讯原样给模型，背后的文章登�
 
 | 服务商 | 写作 / 快速 / 向量默认值 | 原生搜索 |
 |---|---|---|
-| Gemini | `gemini-3.8-flash` / `gemini-3.5-flash-lite` / `gemini-embedding-2` | Google Search grounding |
-| OpenAI | `gpt-5.6` / `gpt-5.4-mini` / `text-embedding-3-small` | Web Search（Responses API，`store:false`） |
-| Anthropic | `claude-sonnet-5` / `claude-haiku-4-5` / 无 | Web Search，取证和结构化写作分两次 |
+| Gemini | `gemini-4-hydrogen` / `gemini-3.5-flash-lite` / `gemini-embedding-2` | Google Search grounding |
+| OpenAI | `gpt-6.2-sol` / `gpt-6.1-terra` / `text-embedding-3-small` | Web Search（Responses API，`store:false`） |
+| Anthropic | `claude-sonnet-5-5` / `claude-haiku-5-5` / 无 | Web Search，取证和结构化写作分两次 |
 | OpenAI 兼容 | 用户填写，快速模型留空复用写作模型 | 无统一保证 |
-| Ollama | `qwen3:8b` / 同写作 / `nomic-embed-text` | 无 |
+| Ollama | `qwen3.5:9b`（没装时用已装的 `qwen3:8b`） / 同写作 / `nomic-embed-text` | 无 |
 
-- 默认模型 ID 集中在 `gemini.ts`、`vendors.ts`，设置里可覆盖；**不要绑定 2.5 Flash-Lite（2026-10-16 退役）**
+- 默认模型 ID 集中在 `gemini.ts`、`vendors.ts`，设置里可覆盖（2026-12-16 按同档位换成最新）；Claude 写作模型开了官方的备用模型（`fallbacks: 'default'`），
+  安全分类器拒答时由厂商自动换模型回答；**不要绑定 2.5 Flash-Lite（2026-10-16 退役）**
 - **无 key 闸门集中在这一层**：`resolveProvider` 返回 null，上层只问一次，所有 AI 功能优雅降级成
   关键词匹配和纯 RSS 阅读器，不报错不空白
 - **向量代次**：向量统一请求 768 维；换了向量模型就把 `ai_runtime.vector_generation` 加一并清空所有向量，
   不同模型的向量绝不混用。没有向量模型时改用 AI 初筛
 - **Gemini 批量 embed** 必须 `contents: texts.map(t => ({ parts: [{ text: t }] }))`，传 `string[]`
   会被当成一条内容只返回 1 条向量（静默出错照样计费），`gemini.ts` 有数量校验兜底
-- **计价**：每次调用记 `ai_requests`（tokens、搜索次数、费用），日志 attrs 带 `model` / `tokensIn` / `tokensOut`
+- **计价**：Gemini 单价按模型记在 `GEMINI_PRICING`，表里没有的模型、其他厂商都记「未知」，不当成 0；每次调用记 `ai_requests`（tokens、搜索次数、费用），日志 attrs 带 `model` / `tokensIn` / `tokensOut`
 - **录放**：`PNR_REPLAY=record` 把真实回答按 prompt 录到 `dev/snapshots/`，`replay` 离线重放、零成本
 
 ## 10. 存储（`packages/store`）
@@ -460,7 +463,7 @@ npm 包是库不是服务器（见 §4）。零配置可用：Telegram、B 站�
 | 快讯 + 深度报道 | $0.016 |
 | worker 每日任务全程 | 59 秒，0 失败 |
 
-目标是 15 美分/天。Gemini Flash 档 2027-01-01 起价格翻倍，所以**判定批量打包、写作跨关注合并**从第一版就做对了，
+目标是 15 美分/天。上表是 2026-12 以前用旧模型、旧价格测的；`gemini-4-hydrogen` 的单价是当时 3.8 Flash 的两倍，写作部分要按翻倍估。所以**判定批量打包、写作跨关注合并**从第一版就做对了，
 不是以后的优化。`npm run audit:recall` 按日志汇总各阶段真实花费。
 
 ## 13. 来源与许可证
