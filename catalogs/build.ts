@@ -122,9 +122,13 @@ async function main(): Promise<void> {
       // (verified 2026-09-20). It works from datacenter IPs, which is why daily-brief
       // can use it from CI — but this is a desktop app on a home connection.
       ['usatoday', 'USA Today', 'usatoday.com', 'https://www.usatoday.com/news-sitemap.xml', 0.85, 'news_sitemap'],
-      ['reuters', '路透社', 'reuters.com', 'https://www.reuters.com/arc/outboundfeeds/news-sitemap-index/?outputType=xml', 1.0, 'news_sitemap_index'],
-      // Reuters has no public RSS; the sitemap index is the canonical path. Its pages block
-      // non-browsers, so bodies come from its MSN outbound feed (packages/reader/src/publisher-feeds.ts).
+      ['reuters', '路透社', 'reuters.com', 'site:reuters.com when:1d', 1.0, 'googlenews'],
+      // Reuters has no public RSS. Its news sitemap was the canonical path until DataDome
+      // started answering it with 401 (2026-11-24, from two different networks), and the MSN
+      // full-text feed that supplied bodies went 404 the same day. Every other sitemap in its
+      // robots.txt is stale (archive stops 2023-10) or not news. Google News search is the one
+      // open way to discover its stories: titles and summaries only; the reader says the full
+      // text could not be fetched. Nothing is done to get past the block.
       ['bbc', 'BBC News', 'bbc.com', 'https://feeds.bbci.co.uk/news/world/rss.xml', 0.95, 'rss'],
       ['guardian', 'The Guardian', 'theguardian.com', 'https://www.theguardian.com/world/rss', 0.92, 'rss'],
       ['aljazeera', '半岛电视台', 'aljazeera.com', 'https://www.aljazeera.com/xml/rss/all.xml', 0.88, 'rss'],

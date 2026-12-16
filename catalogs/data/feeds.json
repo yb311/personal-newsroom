@@ -3940,10 +3940,10 @@
  },
  {
   "id": "reuters",
-  "kind": "news_sitemap_index",
+  "kind": "googlenews",
   "name": "路透社",
   "domain": "reuters.com",
-  "url": "https://www.reuters.com/arc/outboundfeeds/news-sitemap-index/?outputType=xml",
+  "url": "site:reuters.com when:1d",
   "category": "world",
   "trust": 1,
   "featured": true

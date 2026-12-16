@@ -301,7 +301,8 @@ function setDevDockIcon(): void {
  * Merges the bundled catalogue into the database on every launch. A fresh
  * install gets every source, with `featured` ones switched on so there is
  * something to read immediately. Later versions add their new sources
- * (switched off) and refresh names and categories of catalogue sources, but
+ * (switched off) and refresh catalogue sources — including where and how they
+ * are fetched, so a source that moved (Reuters, 2026-11) follows — but
  * never change which sources the person has switched on or off.
  */
 /** Bundled data files: next to the build in a package, in catalogs/data in the repo. */
@@ -321,8 +322,9 @@ function seedCatalogue(): void {
   const upsert = db.prepare(
     `INSERT INTO sources (id,kind,name,domain,url,category,lang,country,trust,enabled,date_hydration,added_by,created_at,scores_json)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,'catalog',?,?)
-     ON CONFLICT(id) DO UPDATE SET name = excluded.name, domain = excluded.domain, category = excluded.category,
-       country = excluded.country, scores_json = excluded.scores_json WHERE sources.added_by = 'catalog'`);
+     ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, url = excluded.url, name = excluded.name, domain = excluded.domain,
+       category = excluded.category, country = excluded.country, scores_json = excluded.scores_json
+     WHERE sources.added_by = 'catalog'`);
   const now = Date.now();
   db.transaction(() => {
     for (const f of feeds) {

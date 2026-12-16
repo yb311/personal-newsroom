@@ -315,9 +315,9 @@ macOS 26 换了图标体系：系统自己画形状、阴影和高光，App 只�
 - **`catalogs/build.ts` 只写 `candidates.json`**，`feeds.json` 由 `verify.ts` 产出。
   顺序是 build → verify → retry，别让 build 覆盖验证过的结果
 - **Reddit 的 `.json` 接口已对未认证客户端封禁（403），但 `.rss` 仍开放**
-- **路透社文章页被 DataDome 拦（401 + 验证码），一旦这个网络出口被标记，连真的 Chromium 窗口也一样被拦**（2026-10-12 实测），但同站的 `arc/outboundfeeds/*` 出口订阅照常开放。
-  所以路透社仍用站点地图**发现**文章，**正文先从它给 MSN 的全文订阅取**（`packages/reader/src/publisher-feeds.ts`，最新 100 篇、约 12 小时、不能翻页），取不到才抓网页。
-  只换来源、不绕拦截：**不要做浏览器指纹伪装、不要自动过验证码**。订阅正文里的 `[USN:… TEXT:"…"]` 是通讯社内部链接标记，只留引号里的字
+- **路透社整站对程序访问关闭（2026-11-24 起）**：文章页、新闻站点地图都被 DataDome 拦（401 + 验证码，换网络实测一样），给 MSN 的全文订阅变成 404；`robots.txt` 里其余站点地图要么停更（存档只到 2023-10）、要么不是新闻。
+  所以路透社改由 **Google News 搜索 `site:reuters.com when:1d` 发现**（目录里 kind `googlenews`），只有标题和摘要；`news.google.com` 链接在阅读器里按「拿不到正文」如实降级。
+  `seedCatalogue` 启动时会把目录里源的新地址和类型同步进已安装用户的库，所以内置源搬家改目录即可。只换来源、不绕拦截：**不要做浏览器指纹伪装、不要自动过验证码**
 - **AP 的 sitemap 对家用 IP 返回 403**，换什么请求头都没用。机房 IP 可以，
   所以 daily-brief 在 CI 里能用。已把 AP 移出默认启用
 - **RSSHub 不能被 esbuild 打包**，必须 `--external:rsshub`。它用动态 glob

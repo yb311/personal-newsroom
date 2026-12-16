@@ -6,16 +6,12 @@ import { parseFeed, type CoreItem } from '@pnr/reader-core';
  * article pages turn the reader away. The article comes from the publisher's
  * own feed instead of its page; nothing is done to get past the block.
  *
- * reuters.com: DataDome answers every article page with 401 and a CAPTCHA once
- * it has flagged the connection — a real Chromium window included (checked
- * 2026-10-12) — while the outbound feeds on the same site stay open. The MSN
- * feed carries the full text of the latest 100 stories (about 12 hours; it
- * does not page). The sitemap stays the discovery source because it reaches
- * further back; this only supplies bodies.
+ * None at the moment. reuters.com was the one (its MSN outbound feed, the
+ * full text of the latest 100 stories) until that feed went 404 on 2026-11-24;
+ * Reuters is now discovered through Google News instead (catalogs/build.ts).
+ * Add a site here only for a feed the publisher itself offers openly.
  */
-const FULL_TEXT_FEEDS: Record<string, string> = {
-  'reuters.com': 'https://www.reuters.com/arc/outboundfeeds/msn/?outputType=xml'
-};
+const FULL_TEXT_FEEDS: Record<string, string> = {};
 
 /** One download serves every item from the site for this long; a failed
  *  download is remembered as long, so a run never asks twice. */
