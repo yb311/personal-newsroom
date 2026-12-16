@@ -1,19 +1,22 @@
 import { createGoogle } from '@ai-sdk/google';
+import type { ModelPrice } from './provider.ts';
 import { AiSdkProvider } from './sdk-provider.ts';
 
 /** Central defaults, verified against the installed provider's model table. */
 export const GEMINI_MODELS = {
-  write: 'gemini-3.8-flash',
+  write: 'gemini-4-hydrogen',
   fast: 'gemini-3.5-flash-lite',
   embed: 'gemini-embedding-2'
 } as const;
 
-export const GEMINI_PRICING: Record<string, { inputPerM: number; outputPerM: number }> = {
-  'gemini-3.8-flash': { inputPerM: 0.75, outputPerM: 3.75 },
-  'gemini-3.7-flash': { inputPerM: 0.75, outputPerM: 3.75 },
-  'gemini-3.5-flash-lite': { inputPerM: 0.25, outputPerM: 1.50 }
+/** Standard paid tier, from Google's price list on 2026-12-16. A model that is not listed is recorded as cost unknown. */
+export const GEMINI_PRICING: Record<string, ModelPrice> = {
+  'gemini-4-hydrogen': { inputPerM: 1.50, outputPerM: 7.50, cachedInputPerM: 0.075 },
+  // The price from 2027-01-01, when its introductory half price ends.
+  'gemini-3.8-flash': { inputPerM: 1.50, outputPerM: 7.50, cachedInputPerM: 0.15 },
+  'gemini-3.5-flash-lite': { inputPerM: 0.30, outputPerM: 2.50, cachedInputPerM: 0.03 }
 };
-export const EMBED_PER_M = 0.15;
+export const EMBED_PER_M = 0.20;
 
 export function geminiCost(model: string, inTok: number, outTok: number): number | undefined {
   const p = GEMINI_PRICING[model];
@@ -41,11 +44,7 @@ export class GeminiProvider extends AiSdkProvider {
         model: ids.embed, dimensions: 768, taskConfig: 'query|document|clustering', inputVersion: 1
       },
       searchTools: () => ({ google_search: google.tools.googleSearch({}) }),
-      pricing: {
-        ...(GEMINI_PRICING[ids.write]?.inputPerM != null ? { inputPerM: GEMINI_PRICING[ids.write]!.inputPerM } : {}),
-        ...(GEMINI_PRICING[ids.write]?.outputPerM != null ? { outputPerM: GEMINI_PRICING[ids.write]!.outputPerM } : {}),
-        embedPerM: EMBED_PER_M
-      }
+      pricing: { models: GEMINI_PRICING, embedPerM: EMBED_PER_M }
     });
   }
 }

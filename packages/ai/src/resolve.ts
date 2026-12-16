@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Db } from '@pnr/store';
 import type { Provider, ProviderId, ProviderProblem } from './provider.ts';
 import { GeminiProvider, GEMINI_MODELS } from './gemini.ts';
-import { AnthropicProvider, ANTHROPIC_MODELS, CompatibleProvider, OllamaProvider, OpenAiProvider, OPENAI_MODELS } from './vendors.ts';
+import { AnthropicProvider, ANTHROPIC_MODELS, CompatibleProvider, OllamaProvider, OLLAMA_MODELS, OpenAiProvider, OPENAI_MODELS } from './vendors.ts';
 import { withReplay } from './replay.ts';
 import { withAudit } from './audit.ts';
 import { disableVectorProfile, ensureVectorProfile } from './embeddings.ts';
@@ -44,8 +44,8 @@ export function publicSettings(db: Db): PublicAiSettings {
     hasAnthropicKey: Boolean(keyFor(s, 'anthropic')), hasCompatibleKey: Boolean(s.compatibleApiKey),
     compatibleEndpoint: s.compatibleEndpoint ?? '', writeModel: s.writeModel ?? '', fastModel: s.fastModel ?? '',
     embedModel: s.embedModel ?? '', contextTokens: s.contextTokens ?? '',
-    ollamaHost: s.ollamaHost ?? 'http://127.0.0.1:11434', ollamaWriteModel: s.ollamaWriteModel ?? 'qwen3:8b',
-    ollamaFastModel: s.ollamaFastModel ?? '', ollamaEmbedModel: s.ollamaEmbedModel ?? 'nomic-embed-text',
+    ollamaHost: s.ollamaHost ?? 'http://127.0.0.1:11434', ollamaWriteModel: s.ollamaWriteModel ?? OLLAMA_MODELS.write,
+    ollamaFastModel: s.ollamaFastModel ?? '', ollamaEmbedModel: s.ollamaEmbedModel ?? OLLAMA_MODELS.embed,
     searchFillEnabled: s.searchFillEnabled !== '0', outsidePicksEnabled: s.outsidePicksEnabled !== '0'
   };
 }

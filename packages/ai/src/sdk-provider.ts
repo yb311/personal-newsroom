@@ -10,6 +10,7 @@ import type {
 import { ProviderError } from './provider.ts';
 
 type SearchTools = () => ToolSet;
+type VendorOptions = Record<string, Record<string, JSONValue | undefined>>;
 
 export interface SdkProviderConfig {
   id: ProviderId;
@@ -24,7 +25,7 @@ export interface SdkProviderConfig {
   embeddingOptions?: (kind: EmbedKind) => Record<string, Record<string, JSONValue | undefined>>;
   vectorProfile?: VectorProfile;
   searchTools?: SearchTools;
-  providerOptions?: Record<string, Record<string, JSONValue | undefined>>;
+  providerOptions?: VendorOptions | ((modelId: string) => VendorOptions | undefined);
   capabilities?: Partial<ProviderCapabilities>;
   pricing?: Provider['pricing'];
   healthCheck?: () => Promise<ProviderCheck>;
@@ -57,7 +58,8 @@ export const addUsage = (a?: StandardUsage, b?: StandardUsage): StandardUsage | 
   return out;
 };
 
-const abortSignal = (signal?: AbortSignal, timeoutMs = 90_000): AbortSignal =>
+// Covers the whole answer, streamed or not. Current models think before they write, so a long brief can take minutes.
+const abortSignal = (signal?: AbortSignal, timeoutMs = 180_000): AbortSignal =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
 
 const messageInput = (messages: AiMessage[]): { instructions?: string; messages: ModelMessage[] } => {
@@ -79,7 +81,7 @@ const classify = (error: unknown): ProviderError => {
     : status === 402 || /quota|credit|billing|insufficient/.test(lower) ? 'quota_exhausted'
     : /context|maximum.*token|too many tokens/.test(lower) ? 'context_exceeded'
     : /unsupported|not support/.test(lower) ? 'unsupported'
-    : /model.*not found|unknown model/.test(lower) ? 'model_missing'
+    : status === 404 || /model.*not found|unknown model/.test(lower) ? 'model_missing'
     : status >= 500 || /fetch failed|network|econn|timeout|aborted/.test(lower) ? 'network'
     : 'network';
   return new ProviderError(code, message, Number.isFinite(status) ? status : undefined);
@@ -110,6 +112,12 @@ export class AiSdkProvider implements Provider {
     };
   }
 
+  #providerOptions(modelId: string): { providerOptions?: VendorOptions } {
+    const options = this.#config.providerOptions;
+    const value = typeof options === 'function' ? options(modelId) : options;
+    return value ? { providerOptions: value } : {};
+  }
+
   async isAvailable(): Promise<boolean> { return this.#config.checkKeyPresent(); }
 
   async check(): Promise<ProviderCheck> {
@@ -119,10 +127,10 @@ export class AiSdkProvider implements Provider {
       for (const model of new Set([this.fastModel, this.writeModel])) {
         const result = await this.generate<{ ok: boolean }>('Return {"ok":true}.', {
           schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false },
-          // Reasoning models can spend well over 32 output tokens internally
-          // before emitting this tiny object.  A smaller cap makes a healthy
-          // API look offline when the SDK reports "No output generated".
-          model, maxOutputTokens: 256, temperature: 0, timeoutMs: 15_000, operation: 'connection_check'
+          // Current models always think first, and that counts towards the cap.
+          // A small cap makes a healthy API look offline when the SDK reports
+          // "No output generated".
+          model, maxOutputTokens: 4_096, temperature: 0, timeoutMs: 45_000, operation: 'connection_check'
         });
         if (result.data.ok !== true) return { ok: false, problem: 'unsupported', generation: false };
       }
@@ -154,7 +162,7 @@ export class AiSdkProvider implements Provider {
         ...(opts.messages ? messageInput(opts.messages) : { prompt: finalPrompt }),
         ...(opts.temperature != null ? { temperature: opts.temperature } : {}),
         ...(opts.maxOutputTokens != null ? { maxOutputTokens: opts.maxOutputTokens } : {}),
-        ...(this.#config.providerOptions ? { providerOptions: this.#config.providerOptions } : {}),
+        ...this.#providerOptions(modelId),
         abortSignal: abortSignal(opts.signal, opts.timeoutMs), maxRetries: 2
       });
       return {
@@ -181,7 +189,7 @@ export class AiSdkProvider implements Provider {
         ...(opts.messages ? messageInput(opts.messages) : { prompt }),
         ...(opts.temperature != null ? { temperature: opts.temperature } : {}),
         ...(opts.maxOutputTokens != null ? { maxOutputTokens: opts.maxOutputTokens } : {}),
-        ...(this.#config.providerOptions ? { providerOptions: this.#config.providerOptions } : {}),
+        ...this.#providerOptions(modelId),
         abortSignal: abortSignal(opts.signal, opts.timeoutMs), maxRetries: 2
       });
       for await (const partial of result.partialOutputStream) {
@@ -207,7 +215,7 @@ export class AiSdkProvider implements Provider {
         // sources without emitting an ordinary tool-call part. Requiring a tool
         // call makes the AI SDK reject an otherwise successful grounded answer.
         toolChoice: 'auto', abortSignal: abortSignal(opts.signal, opts.timeoutMs), maxRetries: 2,
-        ...(this.#config.providerOptions ? { providerOptions: this.#config.providerOptions } : {})
+        ...this.#providerOptions(modelId)
       });
       const sources = result.sources.flatMap((s) => {
         const source = s as unknown as { url?: string; title?: string; id?: string };

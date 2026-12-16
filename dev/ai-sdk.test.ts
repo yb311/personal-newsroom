@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { once } from 'node:events';
 import { createGoogle } from '@ai-sdk/google';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import { OpenAiProvider, ProviderError } from '../packages/ai/src/index.ts';
+import { ANTHROPIC_MODELS, AnthropicProvider, GEMINI_MODELS, GeminiProvider, OllamaProvider, OpenAiProvider, ProviderError, costOf } from '../packages/ai/src/index.ts';
 import { AiSdkProvider } from '../packages/ai/src/sdk-provider.ts';
 
 const requests: { url: string; body: any }[] = [];
@@ -16,7 +16,9 @@ const json = (res: ServerResponse, status: number, value: unknown): void => {
   res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value));
 };
 
+let ollamaModels: string[] = [];
 const server = createServer(async (req, res) => {
+  if (req.url === '/api/tags') return json(res, 200, { models: ollamaModels.map((name) => ({ name })) });
   const body = await readJson(req); const url = req.url ?? ''; requests.push({ url, body });
   const text = JSON.stringify(body);
   if (url.endsWith('/responses')) {
@@ -39,6 +41,7 @@ const server = createServer(async (req, res) => {
   }
   if (!url.endsWith('/chat/completions')) return json(res, 404, { error: { message: 'not found' } });
   if (text.includes('AUTHFAIL')) return json(res, 401, { error: { message: 'bad key', type: 'invalid_request_error', code: 'invalid_api_key' } });
+  if (text.includes('GONE')) return json(res, 404, { error: { message: 'model: retired-model' } });
   if (text.includes('DELAY')) {
     const timer = setTimeout(() => json(res, 200, { id: 'late', object: 'chat.completion', created: 1, model: 'mock',
       choices: [{ index: 0, message: { role: 'assistant', content: '{"ok":true}' }, finish_reason: 'stop' }] }), 500);
@@ -77,7 +80,7 @@ try {
   const checked = await provider.check();
   assert.equal(checked.ok, true);
   const checkRequest = requests.find((r) => r.url.endsWith('/chat/completions'))!;
-  assert.equal(checkRequest.body.max_tokens ?? checkRequest.body.max_completion_tokens, 256);
+  assert.equal(checkRequest.body.max_tokens ?? checkRequest.body.max_completion_tokens, 4_096);
 
   const generated = await provider.generate<{ ok: boolean }>('', { schema, messages: [
     { role: 'system', content: 'Return JSON.' }, { role: 'user', content: 'NORMAL' }
@@ -97,6 +100,8 @@ try {
 
   await assert.rejects(provider.generate('AUTHFAIL', { schema }), (error: unknown) =>
     error instanceof ProviderError && error.code === 'invalid_key');
+  await assert.rejects(provider.generate('GONE', { schema }), (error: unknown) =>
+    error instanceof ProviderError && error.code === 'model_missing');
   const ctl = new AbortController();
   const delayed = provider.generate('DELAY', { schema, signal: ctl.signal, timeoutMs: 2_000 });
   setTimeout(() => ctl.abort(), 20);
@@ -117,7 +122,7 @@ try {
   assert.equal(responsesRequest.body.model, 'mock');
 
   const google = createGoogle({ apiKey: 'test', baseURL: `${origin}/v1beta` });
-  const searchProvider = new AiSdkProvider({ id: 'gemini', name: 'Mock Gemini', fastModel: 'gemini-3.8-flash', writeModel: 'gemini-3.8-flash',
+  const searchProvider = new AiSdkProvider({ id: 'gemini', name: 'Mock Gemini', fastModel: 'gemini-4-hydrogen', writeModel: 'gemini-4-hydrogen',
     limits: provider.limits, model: (id) => google(id), checkKeyPresent: () => true,
     searchTools: () => ({ google_search: google.tools.googleSearch({}) }) });
   const searched = await searchProvider.search('find this event');
@@ -125,6 +130,44 @@ try {
   assert.equal(searched.usage?.searchCalls, 1);
   const googleRequest = requests.find((r) => r.url.includes(':generateContent'))!;
   assert.ok(JSON.stringify(googleRequest.body.tools).includes('googleSearch'));
+
+  // Each model is billed at its own price, and Gemini's constant "0 cached" does not make a cost unknown.
+  const gemini = new GeminiProvider('test');
+  const near = (value: number | undefined, expected: number): void => assert.ok(Math.abs((value ?? NaN) - expected) < 1e-9, `${value} ≠ ${expected}`);
+  near(costOf(gemini, GEMINI_MODELS.write, { input: 1e6, output: 1e6, cacheRead: 0 }).value, 9);
+  near(costOf(gemini, GEMINI_MODELS.fast, { input: 1e6, output: 1e6, cacheRead: 0 }).value, 2.8);
+  near(costOf(gemini, GEMINI_MODELS.write, { input: 1e6, output: 0, cacheRead: 1e6 }).value, 0.075);
+  assert.equal(costOf(gemini, 'some-other-model', { input: 1, output: 1 }).known, false);
+
+  // Ollama: the default model when it is there, else the previous default, never in place of the person's own choice.
+  const askedFor = (): string => requests.findLast((r) => r.url.endsWith('/chat/completions'))!.body.model;
+  ollamaModels = ['qwen3:8b', 'nomic-embed-text:latest'];
+  const ollama = new OllamaProvider({ host: origin });
+  assert.deepEqual(await ollama.check(), { ok: true, generation: true, embedding: true });
+  assert.equal((await ollama.generate('OLD', { schema })).model, 'qwen3:8b'); assert.equal(askedFor(), 'qwen3:8b');
+  for await (const event of ollama.stream('OLD STREAM', { schema })) assert.notEqual(event.type, 'error');
+  assert.equal(askedFor(), 'qwen3:8b');
+  ollamaModels = ['qwen3:8b', 'qwen3.5:9b'];
+  await ollama.generate('NEW', { schema }); assert.equal(askedFor(), 'qwen3.5:9b');
+  assert.equal((await new OllamaProvider({ host: origin, writeModel: 'mine:1b' }).check()).problem, 'model_missing');
+  ollamaModels = [];
+  assert.equal((await ollama.check()).problem, 'model_missing');
+
+  // Claude: the writing model asks for the server-side fallback, the fast one must not.
+  const realFetch = globalThis.fetch; const claudeBodies: any[] = [];
+  globalThis.fetch = async (_url, init) => { claudeBodies.push(JSON.parse(String(init?.body)));
+    return Response.json({ id: 'msg', type: 'message', role: 'assistant', model: 'claude', content: [{ type: 'text', text: '{"ok":true}' }],
+      stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 3, output_tokens: 2 } }); };
+  try {
+    const claude = new AnthropicProvider('test');
+    for (const model of [ANTHROPIC_MODELS.write, ANTHROPIC_MODELS.fast])
+      assert.equal((await claude.generate<{ ok: boolean }>('CLAUDE', { schema, model, temperature: 0 })).data.ok, true);
+  } finally { globalThis.fetch = realFetch; }
+  assert.deepEqual(claudeBodies.map((b) => b.fallbacks), ['default', undefined]);
+  for (const body of claudeBodies) {
+    assert.equal(body.temperature, undefined, 'current Claude models reject temperature');
+    assert.ok(body.output_config?.format, 'structured output, not a forced tool call');
+  }
 
   console.log('✅ 真实 AI SDK + 模拟 HTTP：Responses、Chat、SSE、schema、来源、错误、取消与用量');
 } finally {

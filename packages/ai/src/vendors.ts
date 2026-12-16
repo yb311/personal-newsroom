@@ -2,10 +2,12 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { AiSdkProvider } from './sdk-provider.ts';
-import type { ProviderCheck } from './provider.ts';
+import type { GenerateOptions, GenerateResult, ProviderCheck, StreamEvent } from './provider.ts';
 
-export const OPENAI_MODELS = { write: 'gpt-5.6', fast: 'gpt-5.4-mini', embed: 'text-embedding-3-small' } as const;
-export const ANTHROPIC_MODELS = { write: 'claude-sonnet-5', fast: 'claude-haiku-4-5' } as const;
+export const OPENAI_MODELS = { write: 'gpt-6.2-sol', fast: 'gpt-6.1-terra', embed: 'text-embedding-3-small' } as const;
+export const ANTHROPIC_MODELS = { write: 'claude-sonnet-5-5', fast: 'claude-haiku-5-5' } as const;
+/** `previous` is used when only it is installed, so a changed default never breaks a Mac that has not pulled the new one. */
+export const OLLAMA_MODELS = { write: 'qwen3.5:9b', previous: 'qwen3:8b', embed: 'nomic-embed-text' } as const;
 const normalEndpoint = (input: string): string => input.trim().replace(/\/+$/, '');
 
 export interface OpenAiOptions { write?: string; fast?: string; embed?: string; baseURL?: string }
@@ -35,6 +37,10 @@ export class AnthropicProvider extends AiSdkProvider {
       id: 'anthropic', name: 'Anthropic Claude', fastModel: ids.fast, writeModel: ids.write,
       limits: { fast: { maxInputTokens: 180_000, maxOutputTokens: 16_000 }, write: { maxInputTokens: 900_000, maxOutputTokens: 64_000 } },
       model: (id) => anthropic(id), checkKeyPresent: () => Boolean(apiKey),
+      // Sonnet 5.5's safety classifiers can decline news about, say, an attack
+      // or an outbreak; the API then answers with the model it recommends instead.
+      // Haiku has no such fallback, and other models are the user's own choice.
+      providerOptions: (id) => id === ANTHROPIC_MODELS.write ? { anthropic: { fallbacks: 'default' } } : undefined,
       searchTools: () => ({ web_search: anthropic.tools.webSearch_20260318({ maxUses: 5, responseInclusion: 'full' }) })
     });
   }
@@ -67,25 +73,34 @@ export class CompatibleProvider extends AiSdkProvider {
 
 export interface OllamaOptions { host?: string; writeModel?: string; fastModel?: string; embedModel?: string; contextTokens?: number }
 
+/** The models Ollama has downloaded, or null when it does not answer. */
+async function installedModels(host: string): Promise<Set<string> | null> {
+  try {
+    const response = await fetch(`${host}/api/tags`, { signal: AbortSignal.timeout(3_000) });
+    if (!response.ok) return null;
+    const json = await response.json() as { models?: { name?: string }[] };
+    return new Set((json.models ?? []).map((m) => String(m.name ?? '')));
+  } catch { return null; }
+}
+const isInstalled = (have: Set<string>, id: string): boolean => have.has(id) || have.has(`${id}:latest`);
+const usableModel = (have: Set<string>, id: string): string =>
+  id === OLLAMA_MODELS.write && !isInstalled(have, id) && isInstalled(have, OLLAMA_MODELS.previous) ? OLLAMA_MODELS.previous : id;
+
 export class OllamaProvider extends AiSdkProvider {
+  readonly #host: string;
+
   constructor(opts: OllamaOptions = {}) {
     const host = normalEndpoint(opts.host ?? 'http://127.0.0.1:11434');
-    const writeModel = opts.writeModel ?? 'qwen3:8b'; const fastModel = opts.fastModel ?? writeModel;
-    const embedModel = opts.embedModel ?? 'nomic-embed-text';
+    const writeModel = opts.writeModel ?? OLLAMA_MODELS.write; const fastModel = opts.fastModel ?? writeModel;
+    const embedModel = opts.embedModel ?? OLLAMA_MODELS.embed;
     const compatible = createOpenAICompatible({ name: 'ollama', baseURL: `${host}/v1`, apiKey: 'ollama', includeUsage: true, supportsStructuredOutputs: false });
     const healthCheck = async (): Promise<ProviderCheck> => {
-      const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 3_000);
-      try {
-        const response = await fetch(`${host}/api/tags`, { signal: ctl.signal });
-        if (!response.ok) return { ok: false, problem: 'unreachable' };
-        const json = await response.json() as { models?: { name?: string }[] };
-        const have = new Set((json.models ?? []).map((m) => String(m.name ?? '')));
-        const has = (id: string): boolean => have.has(id) || have.has(`${id}:latest`);
-        const generation = has(writeModel) && has(fastModel);
-        return generation ? { ok: true, generation: true, embedding: has(embedModel) }
-          : { ok: false, problem: 'model_missing', generation: false, embedding: has(embedModel) };
-      } catch { return { ok: false, problem: 'unreachable' }; }
-      finally { clearTimeout(timer); }
+      const have = await installedModels(host);
+      if (!have) return { ok: false, problem: 'unreachable' };
+      const embedding = isInstalled(have, embedModel);
+      const generation = [writeModel, fastModel].every((id) => isInstalled(have, usableModel(have, id)));
+      return generation ? { ok: true, generation: true, embedding }
+        : { ok: false, problem: 'model_missing', generation: false, embedding };
     };
     super({
       id: 'ollama', name: 'Ollama (本地)', fastModel, writeModel,
@@ -96,5 +111,20 @@ export class OllamaProvider extends AiSdkProvider {
       vectorProfile: { provider: 'ollama', endpoint: `${host}/v1`, model: embedModel, dimensions: 768, taskConfig: 'dimensions=768', inputVersion: 1 },
       capabilities: { structured: 'json' }
     });
+    this.#host = host;
+  }
+
+  async #model(id = this.writeModel): Promise<string> {
+    if (id !== OLLAMA_MODELS.write) return id;
+    const have = await installedModels(this.#host);
+    return have ? usableModel(have, id) : id;
+  }
+
+  override async generate<T>(prompt: string, opts: GenerateOptions & { model?: string }): Promise<GenerateResult<T>> {
+    return super.generate<T>(prompt, { ...opts, model: await this.#model(opts.model) });
+  }
+
+  override async *stream<T>(prompt: string, opts: GenerateOptions & { model?: string }): AsyncIterable<StreamEvent<T>> {
+    yield* super.stream<T>(prompt, { ...opts, model: await this.#model(opts.model) });
   }
 }

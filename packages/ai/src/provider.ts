@@ -93,10 +93,14 @@ export interface Provider {
   embed(texts: string[], kind: EmbedKind, signal?: AbortSignal): Promise<Float32Array[]>;
   /** Missing prices are unknown, never silently counted as zero. */
   readonly pricing: {
-    inputPerM?: number; outputPerM?: number; cachedInputPerM?: number;
+    /** By model id: the fast and the writing model cost very different amounts. */
+    models?: Record<string, ModelPrice>;
     embedPerM?: number; searchPerCall?: number;
   } | undefined;
 }
+
+/** US dollars per million tokens. */
+export interface ModelPrice { inputPerM: number; outputPerM: number; cachedInputPerM?: number }
 
 export type EmbedKind = 'document' | 'query' | 'clustering';
 

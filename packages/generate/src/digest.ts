@@ -57,8 +57,7 @@ const SCHEMA = {
  *
  * Merging is not an optimisation to do later: writing is by far the most
  * expensive stage, and one call per watch would multiply the daily cost by the
- * number of watches. The Flash promotional pricing doubles on 2027-01-01, which
- * makes this structural rather than optional.
+ * number of watches.
  *
  * The brief is where "昨天到今天" is told. The progress pass (run just before)
  * has already judged, against everything the person was told, which

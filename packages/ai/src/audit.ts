@@ -10,23 +10,24 @@ export function costOf(provider: Provider, model: string, usage?: StandardUsage)
   if (!prices || !usage) return { known: false };
   let value = 0; let has = false;
   const uncached = usage.input == null ? undefined : Math.max(0, usage.input - (usage.cacheRead ?? 0));
+  const price = prices.models?.[model];
   if (uncached != null) {
-    if (prices.inputPerM == null) return { known: false };
-    value += uncached / 1e6 * prices.inputPerM; has = true;
+    if (!price) return { known: false };
+    value += uncached / 1e6 * price.inputPerM; has = true;
   }
-  if (usage.cacheRead != null) {
-    if (prices.cachedInputPerM == null) return { known: false };
-    value += usage.cacheRead / 1e6 * prices.cachedInputPerM; has = true;
+  // Gemini reports "0 read from cache" on every call; only a real hit needs a cache price.
+  if (usage.cacheRead) {
+    if (price?.cachedInputPerM == null) return { known: false };
+    value += usage.cacheRead / 1e6 * price.cachedInputPerM; has = true;
   }
   if (usage.output != null) {
-    if (prices.outputPerM == null) return { known: false };
-    value += usage.output / 1e6 * prices.outputPerM; has = true;
+    if (!price) return { known: false };
+    value += usage.output / 1e6 * price.outputPerM; has = true;
   }
   if (usage.searchCalls != null && usage.searchCalls > 0) {
     if (prices.searchPerCall == null) return { known: false };
     value += usage.searchCalls * prices.searchPerCall; has = true;
   }
-  void model;
   return has ? { value, known: true } : { known: false };
 }
 
