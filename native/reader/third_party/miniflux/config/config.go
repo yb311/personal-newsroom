@@ -15,11 +15,12 @@ import (
 )
 
 type Options struct {
-	fetcherAllowPrivateNetworks bool
-	httpClientMaxBodySizeMB     int64
-	invidiousInstance           string
-	youTubeEmbedURLOverride     string
-	youTubeEmbedDomain          string
+	fetcherAllowPrivateNetworks  bool
+	fetcherAllowPrivateFeedProxy bool
+	httpClientMaxBodySizeMB      int64
+	invidiousInstance            string
+	youTubeEmbedURLOverride      string
+	youTubeEmbedDomain           string
 }
 
 // Opts is what the copied packages read. Like upstream it starts out nil, which
@@ -45,11 +46,12 @@ func NewConfigOptions() *Options {
 	}
 }
 
-func (o *Options) FetcherAllowPrivateNetworks() bool { return o.or().fetcherAllowPrivateNetworks }
-func (o *Options) HTTPClientMaxBodySize() int64      { return o.or().httpClientMaxBodySizeMB * 1024 * 1024 }
-func (o *Options) InvidiousInstance() string         { return o.or().invidiousInstance }
-func (o *Options) YouTubeEmbedUrlOverride() string   { return o.or().youTubeEmbedURLOverride }
-func (o *Options) YouTubeEmbedDomain() string        { return o.or().youTubeEmbedDomain }
+func (o *Options) FetcherAllowPrivateNetworks() bool  { return o.or().fetcherAllowPrivateNetworks }
+func (o *Options) FetcherAllowPrivateFeedProxy() bool { return o.or().fetcherAllowPrivateFeedProxy }
+func (o *Options) HTTPClientMaxBodySize() int64       { return o.or().httpClientMaxBodySizeMB * 1024 * 1024 }
+func (o *Options) InvidiousInstance() string          { return o.or().invidiousInstance }
+func (o *Options) YouTubeEmbedUrlOverride() string    { return o.or().youTubeEmbedURLOverride }
+func (o *Options) YouTubeEmbedDomain() string         { return o.or().youTubeEmbedDomain }
 
 // Polling-schedule options are referenced by model.Feed but never used here:
 // this project schedules fetching itself. Miniflux's defaults are returned.
@@ -68,6 +70,9 @@ func (p *Parser) ParseEnvironmentVariables() (*Options, error) {
 	o := NewConfigOptions()
 	if v, ok := os.LookupEnv("FETCHER_ALLOW_PRIVATE_NETWORKS"); ok {
 		o.fetcherAllowPrivateNetworks = v == "1" || v == "true" || v == "yes" || v == "on"
+	}
+	if v, ok := os.LookupEnv("FETCHER_ALLOW_PRIVATE_FEED_PROXY"); ok {
+		o.fetcherAllowPrivateFeedProxy = v == "1" || v == "true" || v == "yes" || v == "on"
 	}
 	if v, ok := os.LookupEnv("HTTP_CLIENT_MAX_BODY_SIZE"); ok {
 		n, err := strconv.ParseInt(v, 10, 64)
