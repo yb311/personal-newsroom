@@ -333,6 +333,11 @@ function seedCatalogue(): void {
                  f.country ?? null, f.trust, fresh && f.featured ? 1 : 0, f.dateHydration ?? null, now,
                  s ? JSON.stringify(s) : null);
     }
+    // Sources dropped from the catalogue (their feeds are gone) stop being offered.
+    // One that is subscribed, used by a watch or has articles stays as it is.
+    db.prepare(`DELETE FROM sources WHERE added_by = 'catalog' AND enabled = 0 AND id NOT IN (SELECT value FROM json_each(?))
+      AND NOT EXISTS (SELECT 1 FROM items WHERE source_id = sources.id)
+      AND NOT EXISTS (SELECT 1 FROM watch_sources WHERE source_id = sources.id)`).run(JSON.stringify(feeds.map((f) => f.id)));
   })();
 }
 

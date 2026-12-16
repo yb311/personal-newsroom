@@ -752,7 +752,7 @@
       },
       "reddit": {
         "label": "Reddit",
-        "hint": "Subreddit name.",
+        "hint": "Reddit stopped offering feeds in November 2026, so nothing can be fetched from it.",
         "example": "worldnews"
       },
       "hackernews": {
@@ -804,6 +804,7 @@
       "upstream_blocked": "the source website refused access; try again later",
       "upstream_error": "the source website returned an error; try again later",
       "route_error": "RSSHub failed on this route",
+      "reddit_closed": "Reddit no longer offers feeds",
       "apify_no_token": "no Apify token yet",
       "apify_bad_token": "the Apify token is invalid",
       "apify_no_credit": "the Apify account is out of credit",

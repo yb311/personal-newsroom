@@ -1,7 +1,6 @@
 import type { DiscoveredItem } from '@pnr/core';
 import { cleanUrl, domainOf } from '@pnr/core';
 import type { Adapter, ParseResult, SourceRecord } from './types.ts';
-import { fetchFeed } from '../parse.ts';
 
 const UA = 'personal-newsroom/0.1 (+https://github.com/yb311/personal-newsroom)';
 
@@ -50,19 +49,13 @@ export const hackerNewsAdapter: Adapter = async (source) => {
 
 // ───────────────────────── Reddit ─────────────────────────
 /**
- * Reddit's public JSON endpoints now return 403 for unauthenticated clients
- * regardless of user agent (verified 2026-09-20), but the .rss endpoint is
- * still open. So this goes through the shared RSS parser rather than the API.
- * `url` is the subreddit name or an /r/<sub> path.
+ * Reddit switched its RSS feeds off in November 2026 (every .rss address is
+ * 404 since, verified 2026-12-16) and offers no replacement; its JSON endpoints
+ * had been closed before that. So there is nothing to ask: say why, at once,
+ * instead of reporting a vague failure. The kind stays, because people have
+ * subscriptions of it and will go on pasting Reddit addresses.
  */
-export const redditAdapter: Adapter = async (source) => {
-  const sub = source.url
-    .replace(/^https?:\/\/(www\.|old\.)?reddit\.com/, '')
-    .replace(/^\/?r\//, '').replace(/\/.*$/, '').trim();
-  const res = await fetchFeed({ ...source, name: source.name || `r/${sub}` },
-                              { url: `https://www.reddit.com/r/${encodeURIComponent(sub)}/hot.rss?limit=50` });
-  return { ...res, items: res.items.map((i) => ({ ...i, domain: i.domain || 'reddit.com' })) };
-};
+export const redditAdapter: Adapter = async () => build([], 0, { reddit_closed: 1 });
 
 // ───────────────────────── GitHub ─────────────────────────
 /**

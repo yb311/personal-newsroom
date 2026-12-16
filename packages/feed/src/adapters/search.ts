@@ -25,11 +25,17 @@ export const googleNewsAdapter: Adapter = async (source) => {
 };
 
 /** Google News appends " - Publisher" to every headline. Recover the publisher
- *  so the item is attributed to the outlet, not to Google. */
-function splitPublisher(item: DiscoveredItem): DiscoveredItem {
+ *  so the item is attributed to the outlet, not to Google — and drop what Google
+ *  fills in itself: its webmaster's address as the author of every story, and a
+ *  summary that is only the headline and the publisher again. */
+export function splitPublisher({ author: _google, ...item }: DiscoveredItem): DiscoveredItem {
   const m = item.title.match(/^(.*?)\s+-\s+([^-]{2,40})$/);
-  if (!m?.[1] || !m[2]) return item;
-  return { ...item, title: m[1].trim(), sourceName: m[2].trim() };
+  const title = m?.[1] && m[2] ? m[1].trim() : item.title;
+  const publisher = m?.[1] && m[2] ? m[2].trim() : '';
+  const { snippet, ...rest } = item;
+  const plain = (text: string): string => text.replace(/\s+/g, ' ').trim();
+  const repeats = snippet != null && [title, `${title} ${publisher}`].some((text) => plain(text) === plain(snippet));
+  return { ...rest, title, ...(publisher ? { sourceName: publisher } : {}), ...(snippet != null && !repeats ? { snippet } : {}) };
 }
 
 /** Bing News search RSS. Thinner (about 5 results) but useful for probing

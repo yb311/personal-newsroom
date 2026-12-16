@@ -93,7 +93,7 @@ function storeFeedBodies(db: Db, dataDir: string, fresh: { id: string; item: Dis
 
 /** Diagnostics that mean the source failed, not that items were filtered. */
 const FAILURE_REASONS = new Set(['rsshub_not_available', 'route_not_found', 'needs_browser', 'upstream_blocked',
-                                 'upstream_error', 'route_error', 'empty',
+                                 'upstream_error', 'route_error', 'empty', 'reddit_closed',
                                  'apify_no_token', 'apify_bad_token', 'apify_no_credit']);
 
 export interface IngestOptions {

@@ -1,4 +1,6 @@
+import assert from 'node:assert/strict';
 import { resolveSourceInput } from '../packages/feed/src/index.ts';
+import { splitPublisher } from '../packages/feed/src/adapters/search.ts';
 const cases: [string, string, string][] = [
   ['https://www.theverge.com/rss/index.xml', 'rss', 'theverge.com'],
   ['theverge.com/rss/index.xml',             'rss', 'theverge.com'],
@@ -24,6 +26,15 @@ for (const [input, kind, url] of cases) {
 console.log('\n--- 显式指定类型 ---');
 for (const [input, hint] of [['bilibili/popular/all','rsshub'],['worldnews','reddit'],['front_page','hackernews']] as const) {
   const r = resolveSourceInput(input, hint as never);
+  if (r?.kind !== hint) bad++;
   console.log(`  ${r?.kind === hint ? '✅' : '❌'} ${input.padEnd(24)} 指定 ${hint} → ${r?.kind} "${r?.url}"  名字「${r?.suggestedName}」`);
 }
+
+// Google News: credited to the outlet; Google's own address and a summary that only repeats the headline are dropped.
+const story = { url: 'https://news.google.com/x', publishedAt: '2026-12-16T00:00:00Z', sourceId: 's', sourceName: 'Google News', domain: 'news.google.com', author: 'news-webmaster@google.com' };
+const repeated = splitPublisher({ ...story, title: 'Oil prices rise - Reuters', snippet: 'Oil prices rise  Reuters' });
+assert.deepEqual([repeated.title, repeated.sourceName, repeated.snippet, repeated.author], ['Oil prices rise', 'Reuters', undefined, undefined]);
+assert.equal(splitPublisher({ ...story, title: 'Oil prices rise - Reuters', snippet: 'Brent gained 2%.' }).snippet, 'Brent gained 2%.');
+
+process.exitCode = bad ? 1 : 0;
 console.log(bad ? `\n${bad} 个不符预期` : '\n自动识别全部正确');

@@ -15,13 +15,13 @@ const src = (o: Partial<SourceRecord> & Pick<SourceRecord,'id'|'kind'|'name'|'ur
 });
 
 const cases: [string, SourceRecord][] = [
-  ['RSS',              src({ id:'t-rss',  kind:'rss',  name:'The Guardian', url:'https://www.theguardian.com/world/rss' })],
+  ['RSS',              src({ id:'t-rss',  kind:'rss',  name:'BBC News', url:'https://feeds.bbci.co.uk/news/world/rss.xml' })],
   ['RDF (RSS 1.0)',    src({ id:'t-rdf',  kind:'rss',  name:'DW',           url:'https://rss.dw.com/rdf/rss-en-world' })],
-  ['news_sitemap',     src({ id:'t-sm',   kind:'news_sitemap', name:'USA Today', url:'https://www.usatoday.com/news-sitemap.xml' })],
-  ['sitemap_index',    src({ id:'t-smi',  kind:'news_sitemap_index', name:'Reuters', url:'https://www.reuters.com/arc/outboundfeeds/news-sitemap-index/?outputType=xml' })],
+  ['news_sitemap',     src({ id:'t-sm',   kind:'news_sitemap', name:'CNN', url:'https://www.cnn.com/sitemap/news.xml' })],
+  ['路透社（Google News）', src({ id:'t-reu', kind:'googlenews', name:'Reuters', url:'site:reuters.com when:1d' })],
   ['Telegram',         src({ id:'t-tg',   kind:'telegram', name:'Telegram', url:'durov' })],
   ['Hacker News',      src({ id:'t-hn',   kind:'hackernews', name:'HN',     url:'front_page' })],
-  ['Reddit',           src({ id:'t-rd',   kind:'reddit', name:'r/worldnews', url:'worldnews' })],
+  ['Reddit（已关停）',   src({ id:'t-rd',   kind:'reddit', name:'r/worldnews', url:'worldnews' })],
   ['GitHub 活动',       src({ id:'t-gh',   kind:'github', name:'torvalds',  url:'torvalds' })],
   ['GitHub release',   src({ id:'t-ghr',  kind:'github', name:'node',       url:'nodejs/node' })],
   ['GitHub 新星仓库',     src({ id:'t-ght',  kind:'github', name:'rising',     url:'trending:rust' })],
@@ -56,9 +56,10 @@ for (const [label, s] of cases) {
     const notInstalled = Boolean(r.diagnostics.droppedByReason['rsshub_not_available']);
     // Without a token the X source must say so, not come back silently empty.
     const noToken = label.includes('无令牌') && Boolean(r.diagnostics.droppedByReason['apify_no_token']);
-    const ok = r.items.length > 0 || rateLimited || expectedMiss || notInstalled || noToken;
+    const closed = label.includes('已关停') && Boolean(r.diagnostics.droppedByReason['reddit_closed']);
+    const ok = r.items.length > 0 || closed || rateLimited || expectedMiss || notInstalled || noToken;
     const drops = Object.entries(r.diagnostics.droppedByReason).map(([k,v])=>`${k}:${v}`).join(' ');
-    const suffix = rateLimited ? ' — 上游限流，降级正常'
+    const suffix = closed ? ' — 正确说明 Reddit 已停止提供订阅' : rateLimited ? ' — 上游限流，降级正常'
       : expectedMiss ? ' — 正确识别为路由不存在'
       : notInstalled ? ' — 未安装社交源包，优雅降级'
       : noToken ? ' — 正确提示需要 Apify 令牌' : '';

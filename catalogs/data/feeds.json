@@ -1394,8 +1394,8 @@
   "id": "feeds-feedburner-com-daily-express-news-feed",
   "kind": "rss",
   "name": "Daily Express :: News Feed",
-  "domain": "feeds.feedburner.com",
-  "url": "http://feeds.feedburner.com/daily-express-news-showbiz",
+  "domain": "express.co.uk",
+  "url": "https://www.express.co.uk/posts/rss/18/showbiz",
   "category": "news",
   "country": "United Kingdom",
   "trust": 0.75,
@@ -1979,8 +1979,8 @@
   "id": "feeds-megaphone-fm-the-stacking-benjamins-show",
   "kind": "rss",
   "name": "The Stacking Benjamins Show",
-  "domain": "feeds.megaphone.fm",
-  "url": "https://feeds.megaphone.fm/stacking-benjamins",
+  "domain": "stackingbenjamins.com",
+  "url": "https://www.stackingbenjamins.com/feed/",
   "category": "personal-finance",
   "trust": 0.75,
   "featured": false
@@ -2225,16 +2225,6 @@
   "domain": "feld.com",
   "url": "https://feld.com/feed",
   "category": "startups",
-  "trust": 0.75,
-  "featured": false
- },
- {
-  "id": "finance-yahoo-com-yahoo-finance",
-  "kind": "rss",
-  "name": "Yahoo Finance",
-  "domain": "finance.yahoo.com",
-  "url": "https://finance.yahoo.com/news/rssindex",
-  "category": "business-economy",
   "trust": 0.75,
   "featured": false
  },
@@ -2980,17 +2970,6 @@
   "featured": false
  },
  {
-  "id": "liberoquotidiano-it-libero-quotidiano",
-  "kind": "rss",
-  "name": "Libero Quotidiano",
-  "domain": "liberoquotidiano.it",
-  "url": "https://www.liberoquotidiano.it/rss.xml",
-  "category": "news",
-  "country": "Italy",
-  "trust": 0.75,
-  "featured": false
- },
- {
   "id": "lichess-org-lichess-s-blog",
   "kind": "rss",
   "name": "Lichess's Blog",
@@ -3356,17 +3335,6 @@
   "domain": "news.google.com",
   "url": "https://news.google.com/rss",
   "category": "news",
-  "trust": 0.75,
-  "featured": false
- },
- {
-  "id": "news-livedoor-com-",
-  "kind": "rss",
-  "name": "ライブドアニュース - 主要トピックス",
-  "domain": "news.livedoor.com",
-  "url": "https://news.livedoor.com/topics/rss/top.xml",
-  "category": "news",
-  "country": "Japan",
   "trust": 0.75,
   "featured": false
  },
@@ -3833,36 +3801,6 @@
   "domain": "readwrite.com",
   "url": "https://readwrite.com/feed/",
   "category": "tech",
-  "trust": 0.75,
-  "featured": false
- },
- {
-  "id": "reddit-com-movie-news-and-discussion",
-  "kind": "rss",
-  "name": "Movie News and Discussion",
-  "domain": "reddit.com",
-  "url": "https://reddit.com/r/movies/.rss",
-  "category": "movies",
-  "trust": 0.75,
-  "featured": false
- },
- {
-  "id": "reddit-com-so-many-books-so-little-time",
-  "kind": "rss",
-  "name": "So many books, so little time",
-  "domain": "reddit.com",
-  "url": "https://reddit.com/r/books/.rss",
-  "category": "books",
-  "trust": 0.75,
-  "featured": false
- },
- {
-  "id": "reddit-com-football-the-people-s-sport",
-  "kind": "rss",
-  "name": "Football - The People's Sport",
-  "domain": "reddit.com",
-  "url": "https://www.reddit.com/r/football/.rss?format=xml",
-  "category": "football",
   "trust": 0.75,
   "featured": false
  },
@@ -4351,16 +4289,6 @@
   "domain": "seekingalpha.com",
   "url": "https://seekingalpha.com/market_currents.xml",
   "category": "business-economy",
-  "trust": 0.75,
-  "featured": false
- },
- {
-  "id": "shutterbean-com-shutterbean",
-  "kind": "rss",
-  "name": "Shutterbean",
-  "domain": "shutterbean.com",
-  "url": "http://www.shutterbean.com/feed/",
-  "category": "food",
   "trust": 0.75,
   "featured": false
  },
