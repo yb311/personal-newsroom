@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { makeWorkerHelper } from '../../packaging/worker-helper.mjs';
 
@@ -8,7 +9,7 @@ export default {
   appId: 'com.yb311.personal-newsroom',
   productName: '所闻',
   copyright: 'Copyright © 2026 yb311',
-  electronVersion: '44.4.3',
+  electronVersion: JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8')).devDependencies.electron,
   directories: {
     output: resolve(root, 'release'),
     buildResources: resolve(root, 'assets')

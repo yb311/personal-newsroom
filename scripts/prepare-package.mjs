@@ -39,10 +39,8 @@ const packageMetadata = {
 };
 writeFileSync(join(staging, 'package.json'), JSON.stringify({
   ...packageMetadata,
-  dependencies: {
-    'better-sqlite3': '13.0.3',
-    'sqlite-vec': '0.1.9'
-  }
+  // The same versions as packaging/runtime/package-lock.json, or npm ci refuses.
+  dependencies: JSON.parse(readFileSync(join(root, 'packaging', 'runtime', 'package.json'), 'utf8')).dependencies
 }, null, 2));
 cpSync(join(root, 'packaging', 'runtime', 'package-lock.json'), join(staging, 'package-lock.json'));
 execFileSync('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], {
